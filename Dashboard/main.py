@@ -18,6 +18,8 @@ for ind in df.index:
     new_row = pd.DataFrame({'ItemGroup': [df['ItemGroup'][ind]],'Item': [df['Item'][ind]],'Location': [df['Location'][ind]],'Item_location': [df['Item_location'][ind]],'PO-index': [df['PO-index'][ind]],'PO-Week':[df['PO-Week'][ind]],'PO-Year':[df['PO-Year'][ind]],'POs': [df['POs'][ind]],'Volume': [df['Volume'][ind]],'Cost': [df['Cost'][ind]],'GapPercen': [df['GapPercen'][ind]]})
     df3 = pd.concat([df3, new_row], ignore_index = True)
 
+
+
 #df2['TotalVolume']=df2['TotalVolume'].round().astype(int)
 #df2 = df2['KPI'].round(decimals = 4)
 
