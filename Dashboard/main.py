@@ -11,6 +11,9 @@ import csv
 with open("removed_data.csv", 'w') as file:
     print('csv file created')
 file.close()
+with open("edited_data.csv", 'w') as file:
+    print('csv file created')
+file.close()
 
 pd.options.display.float_format = '{:.2f}'.format
 
@@ -152,11 +155,12 @@ def update_total_volume_table(selected_itemgroup):
     filtered_df2 = df2[df2['ItemGroup'] == selected_itemgroup]
     return filtered_df2.to_dict('records')
 
-@app.callback(Output('intermediate-value', 'data'),
-              Input('total-volume-table', 'data_timestamp'),
-              State('total-volume-table', 'data'),
-              State('total-volume-table', 'data_previous'),
-              Input('intermediate-value', 'data'))
+@app.callback(
+    Output('intermediate-value', 'data'),
+    Input('total-volume-table', 'data_timestamp'),
+    State('total-volume-table', 'data'),
+    State('total-volume-table', 'data_previous'),
+    Input('intermediate-value', 'data'))
 def show_removed_rows(time,current, previous,df_deleted):
     if df_deleted is None:
         df_deleted = []
@@ -172,12 +176,16 @@ def show_removed_rows(time,current, previous,df_deleted):
 @app.callback(
     Output('publish', 'n_clicks'),
     Input('publish', 'n_clicks'),
-    Input('intermediate-value', 'data'))
-def show_removed_rows(n_clicks,df_deleted):
+    Input('intermediate-value', 'data'),
+    Input('intermediate-value2', 'data'))
+def show_removed_rows(n_clicks,df_deleted,df_edited):
     if (n_clicks > 0):
         df_deleted = pd.DataFrame(df_deleted)
         with open('removed_data.csv', 'w') as f:
             df_deleted.to_csv(f, header=False)
+        df_edited = pd.DataFrame(df_edited)
+        with open('edited_data.csv', 'w') as f:
+            df_edited.to_csv(f, header=False)
     return 0
 
 @app.callback(
@@ -226,14 +234,27 @@ def update_specific_table(selected_value,selected_choice,selected_itemgroup):
 
 @app.callback(
     Output('total-volume-output', 'children'),
-    Input('specific-table', 'data'),
-    State('specific-table', 'data_previous')
-)
-def display_total_volume(table_data,data_prev):
+    Input('specific-table', 'data'))
+def display_total_volume(table_data):
     total_volume = sum(int(row['POs']) * row['Volume'] for row in table_data)
     return f'Total Volume: {total_volume}'
 
 
+@app.callback(
+    Output('intermediate-value2', 'data'),
+    Input('specific-table', 'data_timestamp'),
+    Input('specific-table', 'data'),
+    Input('intermediate-value2', 'data'),
+    State('specific-table', 'data_previous'))
+def save_edited_rows(time_stamp, data, df_edited, data_previous):
+    if df_edited is None:
+        df_edited = []
+    current_data = pd.DataFrame(data)
+    previous_data = pd.DataFrame(data_previous)
+    diff_poss = current_data['POs'] != previous_data['POs']
+    edited_data = current_data[diff_poss].T.to_dict()
+    df_edited.append(edited_data)
+    return df_edited
 
 if __name__ == '__main__':
     app.run_server(debug=True)
