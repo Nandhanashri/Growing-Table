@@ -21,7 +21,7 @@ app = dash.Dash(__name__)
 
 app.layout = html.Div([
     dcc.Tabs(id='tabs', value='tab-1', children=[
-    dcc.Tab(label='Summary Table 1', value='tab-1', children=[
+    dcc.Tab(label='Vendor Selection', value='tab-1', children=[
     dcc.Dropdown(
         id='vendor-name-dropdown',
         options=[{'label': i, 'value': i} for i in df['Vendor Name'].unique()],
@@ -32,12 +32,12 @@ app.layout = html.Div([
         id='summary-table',
         columns=[
             {'name': 'ItemGroup', 'id': 'ItemGroup'},
-            {'name': 'Location', 'id': 'Location'},
+            {'name': 'Site', 'id': 'Location'},
             {'name': 'PO-Week-Date', 'id': 'PO-Week-Date'},
-            {'name': 'Wos-mean', 'id': 'Wos-mean'},
-            {'name': 'Wos-max', 'id': 'Wos-max'},
-            {'name': 'Wos-min', 'id': 'Wos-min'},
-            {'name': 'PO-index-count', 'id': 'PO-index-count'}
+            {'name': 'WOS-Mean', 'id': 'Wos-mean'},
+            {'name': 'WOS-Max', 'id': 'Wos-max'},
+            {'name': 'WOS-Min', 'id': 'Wos-min'},
+            {'name': 'POs-count', 'id': 'PO-index-count'}
         ],
         filter_action='native',
         style_cell={'textAlign': 'center', 'fontSize': 14, 'font-family': 'Helvetica'},
@@ -45,7 +45,7 @@ app.layout = html.Div([
         page_size=15
     ),
 ]),
-    dcc.Tab(label="Summary Table 2", children=[
+    dcc.Tab(label="PO Aggregate", children=[
     html.Button('PUBLISH', id='publish1', n_clicks=0,
                 style={'position': 'absolute',
                        'right': '10px',
@@ -61,12 +61,12 @@ app.layout = html.Div([
         columns=[
             {'name': 'PO-index', 'id': 'PO-index'},
             {'name': 'ItemGroup', 'id': 'ItemGroup'},
-            {'name': 'Location', 'id': 'Location'},
+            {'name': 'Site', 'id': 'Location'},
             {'name': 'PO-Week-Date', 'id': 'PO-Week-Date'},
-            {'name': 'Wos-mean', 'id': 'Wos-mean'},
-            {'name': 'Wos-max', 'id': 'Wos-max'},
-            {'name': 'Wos-min', 'id': 'Wos-min'},
-            {'name': 'PO-index-count', 'id': 'PO-index-count'}
+            {'name': 'WOS-Mean', 'id': 'Wos-mean'},
+            {'name': 'WOS-Max', 'id': 'Wos-max'},
+            {'name': 'WOS-Min', 'id': 'Wos-min'},
+            {'name': 'Item-Count', 'id': 'PO-index-count'}
         ],
         filter_action='native',
         row_deletable=True,
@@ -75,7 +75,7 @@ app.layout = html.Div([
         page_size=20
     ),
 ]),
-    dcc.Tab(label="Details Table", children=[
+    dcc.Tab(label="PO Data", children=[
     html.Button('PUBLISH', id='publish2', n_clicks=0,
                 style={'position': 'absolute',
                        'right': '10px',
@@ -92,8 +92,8 @@ app.layout = html.Div([
         columns=[
             {'name': 'ItemGroup', 'id': 'ItemGroup', 'editable': False},
             {'name': 'Item', 'id': 'Item', 'editable': False},
-            {'name': 'Location', 'id': 'Location', 'editable': False},
-            {'name': 'Item_location', 'id': 'Item_location', 'editable': False},
+            {'name': 'Site', 'id': 'Location', 'editable': False},
+            {'name': 'Item_Site', 'id': 'Item_location', 'editable': False},
             {'name': 'Article Desc', 'id': 'Article Desc', 'editable': False},
             {'name': 'Vendor Id', 'id': 'Vendor Id', 'editable': False},
             {'name': 'Vendor Name', 'id': 'Vendor Name', 'editable': False},
@@ -104,10 +104,10 @@ app.layout = html.Div([
             {'name': 'POs', 'id': 'POs', 'editable': True},
             {'name': 'Volume', 'id': 'Volume', 'editable': False},
             {'name': 'Cost', 'id': 'Cost', 'editable': False},
-            {'name': 'GapPercen', 'id': 'GapPercen', 'editable': False},
+            {'name': 'GapPercent', 'id': 'GapPercen', 'editable': False},
             {'name': ' TotInv', 'id': ' TotInv', 'editable': False},
             {'name': 'Demand', 'id': 'Demand', 'editable': False},
-            {'name': 'Wos', 'id': 'Wos', 'editable': False},
+            {'name': 'WOS', 'id': 'Wos', 'editable': False},
         ],
         data=[],
         filter_action='native',
