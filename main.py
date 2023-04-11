@@ -20,15 +20,8 @@ df = df.reset_index().rename(columns={"index": "id"})
 app = dash.Dash(__name__)
 
 app.layout = html.Div([
-    html.Button('PUBLISH', id='publish', n_clicks=0,
-                style={'position': 'absolute',
-                       'right': '10px',
-                       'z-index': '1',
-                       'top': '10px',
-                       'font-size': '20px',
-                       'padding': '10px 10px',
-                       'fontWeight': 'bold'}
-                ),
+    dcc.Tabs(id='tabs', value='tab-1', children=[
+    dcc.Tab(label='Summary Table 1', value='tab-1', children=[
     dcc.Dropdown(
         id='vendor-name-dropdown',
         options=[{'label': i, 'value': i} for i in df['Vendor Name'].unique()],
@@ -51,6 +44,17 @@ app.layout = html.Div([
         style_header={'backgroundColor': 'lightgrey', 'fontWeight': 'bold'},
         page_size=15
     ),
+]),
+    dcc.Tab(label="Summary Table 2", children=[
+    html.Button('PUBLISH', id='publish1', n_clicks=0,
+                style={'position': 'absolute',
+                       'right': '10px',
+                       'z-index': '1',
+                       'top': '10px',
+                       'font-size': '20px',
+                       'padding': '10px 10px',
+                       'fontWeight': 'bold'}
+                ),
     html.Br(),
     dash_table.DataTable(
         id='summary2-table',
@@ -70,6 +74,17 @@ app.layout = html.Div([
         style_header={'backgroundColor': 'lightgrey', 'fontWeight': 'bold'},
         page_size=20
     ),
+]),
+    dcc.Tab(label="Details Table", children=[
+    html.Button('PUBLISH', id='publish2', n_clicks=0,
+                style={'position': 'absolute',
+                       'right': '10px',
+                       'z-index': '1',
+                       'top': '10px',
+                       'font-size': '20px',
+                       'padding': '10px 10px',
+                       'fontWeight': 'bold'}
+                ),
     dcc.Store(id='intermediate-value'),
     html.Br(),
     dash_table.DataTable(
@@ -100,8 +115,10 @@ app.layout = html.Div([
         style_header={'backgroundColor': 'lightgrey', 'fontWeight': 'bold'},
         page_size=20
     ),
-    html.Div(id='total-volume-output'),
     dcc.Store(id='intermediate-value2'),
+    html.Div(id='total-volume-output'),
+]),
+]),
 ])
 
 @app.callback(
@@ -116,7 +133,7 @@ def update_summary_table(vendor_name):
         summary_df.columns = summary_df.columns.droplevel(0)
         summary_df.columns = ['ItemGroup', 'Location', 'PO-Week-Date', 'Wos-mean','Wos-max','Wos-min','PO-index-count']
         summary_df = summary_df.reset_index().rename(columns={"index": "id"})
-        return summary_df.to_dict('records')
+        return summary_df.round(2).to_dict('records')
 
 @app.callback(
     Output('summary2-table', 'data'),
@@ -129,31 +146,26 @@ def update_summary2_table(active_cell, summary_table_data):
         Date = summary_table_data[active_cell['row_id']]['PO-Week-Date']
         Location = summary_table_data[active_cell['row_id']]['Location']
         filtered_df = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location)]
-        print(',,')
-        #summary_df = filtered_df.groupby(['PO-index','ItemGroup', 'Location', 'PO-Week-Date']).agg('count',{'Wos': ['mean', 'max', 'min']}).reset_index()
         summary_df = filtered_df.groupby(['PO-index', 'ItemGroup', 'Location', 'PO-Week-Date']).agg({'Wos': ['mean', 'max', 'min', 'count']}).reset_index()
         summary_df.columns = summary_df.columns.droplevel(0)
         summary_df.columns = ['PO-index','ItemGroup', 'Location', 'PO-Week-Date','Wos-mean', 'Wos-max', 'Wos-min', 'PO-index-count']
-        summary_df = summary_df.reset_index().rename(columns={"index": "id"})
-        summary_df = summary_df.to_dict('records')
-        return summary_df
-
+        return summary_df.round(2).to_dict('records')
     else:
         return []
 
 @app.callback(
     Output('details-table', 'data'),
     Input('summary2-table', 'active_cell'),
-    State('summary2-table', 'data')
+    Input('summary2-table', 'data')
 )
 def update_details_table(active_cell, summary_table_data):
     if (active_cell is not None):
-        selected_item_group = summary_table_data[active_cell['row_id']]['ItemGroup']
-        Date = summary_table_data[active_cell['row_id']]['PO-Week-Date']
-        Location = summary_table_data[active_cell['row_id']]['Location']
-        PO_index = summary_table_data[active_cell['row_id']]['PO-index']
-        details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location) & (df['PO-index'] == PO_index)].to_dict('records')
-        return details_data
+        selected_item_group = summary_table_data[active_cell['row']]['ItemGroup']
+        Date = summary_table_data[active_cell['row']]['PO-Week-Date']
+        Location = summary_table_data[active_cell['row']]['Location']
+        PO_index = summary_table_data[active_cell['row']]['PO-index']
+        details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location) & (df['PO-index'] == PO_index)]
+        return details_data.round(2).to_dict('records')
     else:
         return []
 
@@ -163,15 +175,19 @@ def update_details_table(active_cell, summary_table_data):
     Input('details-table', 'data'),
     Input('intermediate-value2', 'data'),
     State('details-table', 'data_previous'))
-def save_edited_rows(time_stamp, data, df_edited, data_previous):
-    if df_edited is None:
-        df_edited = []
-    current_data = pd.DataFrame(data)
-    previous_data = pd.DataFrame(data_previous)
-    diff_poss = current_data['POs'] != previous_data['POs']
-    edited_data = current_data[diff_poss].T.to_dict()
-    df_edited.append(edited_data)
-    return df_edited
+def save_edited_rows(time, data, df_edited, data_previous):
+    if (time is not None) & (data != []) & (df_edited is not None) & (data_previous is not None):
+        if df_edited is None:
+            df_edited = []
+        current_data = pd.DataFrame(data)
+        previous_data = pd.DataFrame(data_previous)
+        diff_poss = current_data['POs'] != previous_data['POs']
+        edited_data = current_data[diff_poss]
+        edited_data = edited_data.round(2).to_dict('records')
+        df_edited = df_edited + edited_data
+        return df_edited
+    else:
+        return  []
 
 @app.callback(
     Output('intermediate-value', 'data'),
@@ -189,26 +205,30 @@ def show_removed_rows(time,current, previous,df_deleted):
                 Date = row['PO-Week-Date']
                 Location = row['Location']
                 PO_index = row['PO-index']
-                details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location) & (df['PO-index'] == PO_index)].to_dict('records')
+                details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location) & (df['PO-index'] == PO_index)]
+                details_data = details_data.round(2).to_dict('records')
                 df_deleted = df_deleted + details_data
         return df_deleted
     else:
         return []
 
 @app.callback(
-    Output('publish', 'n_clicks'),
-    Input('publish', 'n_clicks'),
+    Output('publish1', 'n_clicks'),
+    Output('publish2', 'n_clicks'),
+    Input('publish1', 'n_clicks'),
+    Input('publish2', 'n_clicks'),
     Input('intermediate-value', 'data'),
     Input('intermediate-value2', 'data'))
-def update_csv(n_clicks,df_deleted,df_edited):
-    if (n_clicks > 0):
+def update_csv(n_clicks1,n_clicks2,df_deleted,df_edited):
+    if (n_clicks1 == 1):
         df_deleted = pd.DataFrame(df_deleted)
         with open('removed_data.csv', 'w') as f:
             df_deleted.to_csv(f, header=False)
+    elif (n_clicks2 == 1):
         df_edited = pd.DataFrame(df_edited)
         with open('edited_data.csv', 'w') as f:
             df_edited.to_csv(f, header=False)
-    return 0
+    return 0,0
 
 @app.callback(
     Output('total-volume-output', 'children'),
