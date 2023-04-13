@@ -5,13 +5,14 @@ from dash import html
 from dash.dependencies import Input, Output, State
 from dash import dash_table
 import csv
+import os
 
-#1
+
 with open("removed_data.csv", 'w') as file:
-    print('csv file created')
+    print(' ')
 file.close()
 with open("edited_data.csv", 'w') as file:
-    print('csv file created')
+    print(' ')
 file.close()
 
 df = pd.read_csv('PO_Data_Summary_Out.csv')
@@ -117,6 +118,15 @@ app.layout = html.Div([
     ),
     dcc.Store(id='intermediate-value2'),
     html.Div(id='total-volume-output'),
+    html.Button('Discard', id='discard-button',n_clicks=0,
+                style={'font-size': '20px',
+                       'padding': '10px 10px',
+                       'fontWeight': 'bold'}),
+    html.Div(id='output'),
+    html.Button('SAVE CHANGES', id='save_changes', n_clicks=0,
+                style={'font-size': '20px',
+                       'padding': '10px 10px',
+                       'fontWeight': 'bold'}),
 ]),
 ]),
 ])
@@ -237,6 +247,52 @@ def display_total_volume(table_data):
     total_volume = sum(int(row['POs']) * row['Volume'] for row in table_data)
     return f'Total Volume: {total_volume:.2f}'
 
+@app.callback(
+    Output('save_changes', 'n_clicks'),
+    Input('save_changes', 'n_clicks'))
+def save_changes(n_clicks):
+    if (n_clicks == 1):
+        original = pd.read_csv('PO_Data_Summary_Out.csv')
+        original = original.round(2)
+        col_name = ['unnamed1', 'unnamed2', 'ItemGroup', 'Item', 'Location', 'Item_location', 'Article Desc', 'Vendor Id','Vendor Name', 'PO-index', 'PO-Week-Date', 'PO-Week', 'PO-Year', 'POs', 'Volume', 'Cost', 'GapPercen','TotInv', 'Demand', 'Wos']
+        removed = pd.read_csv('removed_data.csv', names=col_name, header=None)
+        removed = removed.drop(['unnamed1', 'unnamed2'], axis=1)
+        edited = pd.read_csv('edited_data.csv', names=col_name, header=None)
+        edited = edited.drop(['unnamed1', 'unnamed2'], axis=1)
+        updated = []
+        flag1 = 0
+        flag2 = 0
+
+        for i in range(0, len(original)):
+            for j in range(0, len(removed)):
+                if ((original.loc[i][0] == removed.loc[j][0]) & (original.loc[i][1] == removed.loc[j][1]) & (original.loc[i][2] == removed.loc[j][2]) & (original.loc[i][3] == removed.loc[j][3]) & (original.loc[i][4] == removed.loc[j][4]) & (original.loc[i][5] == removed.loc[j][5]) & (original.loc[i][6] == removed.loc[j][6]) & (original.loc[i][7] == removed.loc[j][7]) & (original.loc[i][8] == removed.loc[j][8]) & (original.loc[i][9] == removed.loc[j][9]) & (original.loc[i][10] == removed.loc[j][10]) & (original.loc[i][11] == removed.loc[j][11]) & (original.loc[i][12] == removed.loc[j][12]) & (original.loc[i][13] == removed.loc[j][13]) & (original.loc[i][14] == removed.loc[j][14]) & (original.loc[i][15] == removed.loc[j][15]) & (original.loc[i][16] == removed.loc[j][16]) & (original.loc[i][17] == removed.loc[j][17])):
+                    flag1 = 1
+            for k in range(0, len(edited)):
+                if ((original.loc[i][0] == edited.loc[k][0]) & (original.loc[i][1] == edited.loc[k][1]) & (original.loc[i][2] == edited.loc[k][2]) & (original.loc[i][3] == edited.loc[k][3]) & (original.loc[i][4] == edited.loc[k][4]) & (original.loc[i][5] == edited.loc[k][5]) & (original.loc[i][6] == edited.loc[k][6]) & (original.loc[i][7] == edited.loc[k][7]) & (original.loc[i][8] == edited.loc[k][8]) & (original.loc[i][9] == edited.loc[k][9]) & (original.loc[i][10] == edited.loc[k][10]) & (original.loc[i][11] != edited.loc[k][11]) & (original.loc[i][12] == edited.loc[k][12]) & (original.loc[i][13] == edited.loc[k][13]) & (original.loc[i][14] == edited.loc[k][14]) & (original.loc[i][15] == edited.loc[k][15]) & (original.loc[i][16] == edited.loc[k][16]) & (original.loc[i][17] == edited.loc[k][17])):
+                    # edited
+                    updated = updated + [edited.loc[[k]].values.flatten().tolist()]
+                    flag2 = 1
+            if (flag1 != 1) & (flag2 != 1):
+                # unchanged
+                updated = updated + [original.loc[[i]].values.flatten().tolist()]
+            flag1 = 0
+            flag2 = 0
+
+        updated = pd.DataFrame(updated)
+        with open('updated.csv', 'w') as f:
+            updated.to_csv(f, header=False)
+    return 0
+
+@app.callback(Output('output', 'children'),
+              [Input('discard-button', 'n_clicks')])
+def delete_files(n_clicks):
+    if n_clicks:
+        try:
+            os.remove('removed_data.csv')
+            os.remove('edited_data.csv')
+            return 'Files deleted successfully!'
+        except Exception as e:
+            return f'Error deleting files: {e}'
 
 if __name__ == '__main__':
     app.run_server(debug=True)
