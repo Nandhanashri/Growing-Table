@@ -4,8 +4,11 @@ from dash import dcc
 from dash import html
 from dash.dependencies import Input, Output, State
 from dash import dash_table
-import csv
 import os
+import flask
+import csv
+import plotly.express as px
+from dash.exceptions import PreventUpdate
 
 
 with open("removed_data.csv", 'w') as file:
@@ -15,17 +18,27 @@ with open("edited_data.csv", 'w') as file:
     print(' ')
 file.close()
 
-df = pd.read_csv('PO_Data_Summary_Out.csv')
+df = pd.read_csv('Data_Upload.csv')
 df = df.reset_index().rename(columns={"index": "id"})
 
-app = dash.Dash(__name__)
+
+app = dash.Dash(__name__, suppress_callback_exceptions=True)
 
 app.layout = html.Div([
+    dcc.Location(id='url', refresh=False),
+    html.Div(id='page-content')
+])
+
+page_1_layout = html.Div([
     dcc.Tabs(id='tabs', value='tab-1', children=[
     dcc.Tab(label='Vendor Selection', value='tab-1', children=[
     dcc.Dropdown(
+        id='planner-dropdown',
+        options=[{'label': i, 'value': i} for i in df['Planner'].unique()],
+        placeholder="Select a Planner"
+    ),
+    dcc.Dropdown(
         id='vendor-name-dropdown',
-        options=[{'label': i, 'value': i} for i in df['Vendor Name'].unique()],
         placeholder="Select a vendor"
     ),
     html.Br(),
@@ -33,41 +46,37 @@ app.layout = html.Div([
         id='summary-table',
         columns=[
             {'name': 'ItemGroup', 'id': 'ItemGroup'},
-            {'name': 'Site', 'id': 'Location'},
-            {'name': 'PO-Week-Date', 'id': 'PO-Week-Date'},
-            {'name': 'WOS-Mean', 'id': 'Wos-mean'},
-            {'name': 'WOS-Max', 'id': 'Wos-max'},
-            {'name': 'WOS-Min', 'id': 'Wos-min'},
-            {'name': 'POs-count', 'id': 'PO-index-count'}
+            {'name': 'Site', 'id': 'Loc'},
+            {'name': 'PO_Week_Date', 'id': 'PO_Week_Date'},
+            {'name': 'WOS_Mean', 'id': 'Wos_mean'},
+            {'name': 'WOS_Max', 'id': 'Wos_max'},
+            {'name': 'WOS_Min', 'id': 'Wos_min'},
+            {'name': 'POs_count', 'id': 'PO_index_count'}
         ],
         filter_action='native',
         style_cell={'textAlign': 'center', 'fontSize': 14, 'font-family': 'Helvetica'},
         style_header={'backgroundColor': 'lightgrey', 'fontWeight': 'bold'},
         page_size=15
     ),
+    dcc.Graph(id='wos-graph'),
 ]),
     dcc.Tab(label="PO Aggregate", children=[
     html.Button('PUBLISH', id='publish1', n_clicks=0,
-                style={'position': 'absolute',
-                       'right': '10px',
-                       'z-index': '1',
-                       'top': '10px',
-                       'font-size': '20px',
-                       'padding': '10px 10px',
+                style={
                        'fontWeight': 'bold'}
                 ),
     html.Br(),
     dash_table.DataTable(
         id='summary2-table',
         columns=[
-            {'name': 'PO-index', 'id': 'PO-index'},
+            {'name': 'PO_index', 'id': 'PO_index'},
             {'name': 'ItemGroup', 'id': 'ItemGroup'},
-            {'name': 'Site', 'id': 'Location'},
-            {'name': 'PO-Week-Date', 'id': 'PO-Week-Date'},
-            {'name': 'WOS-Mean', 'id': 'Wos-mean'},
-            {'name': 'WOS-Max', 'id': 'Wos-max'},
-            {'name': 'WOS-Min', 'id': 'Wos-min'},
-            {'name': 'Item-Count', 'id': 'PO-index-count'}
+            {'name': 'Site', 'id': 'Loc'},
+            {'name': 'PO_Week_Date', 'id': 'PO_Week_Date'},
+            {'name': 'WOS_Mean', 'id': 'Wos_mean'},
+            {'name': 'WOS_Max', 'id': 'Wos_max'},
+            {'name': 'WOS_Min', 'id': 'Wos_min'},
+            {'name': 'Item_Count', 'id': 'PO_index_count'}
         ],
         filter_action='native',
         row_deletable=True,
@@ -78,12 +87,7 @@ app.layout = html.Div([
 ]),
     dcc.Tab(label="PO Data", children=[
     html.Button('PUBLISH', id='publish2', n_clicks=0,
-                style={'position': 'absolute',
-                       'right': '10px',
-                       'z-index': '1',
-                       'top': '10px',
-                       'font-size': '20px',
-                       'padding': '10px 10px',
+                style={
                        'fontWeight': 'bold'}
                 ),
     dcc.Store(id='intermediate-value'),
@@ -91,24 +95,24 @@ app.layout = html.Div([
     dash_table.DataTable(
         id='details-table',
         columns=[
+            {'name': 'RunDate', 'id': 'Rundate', 'editable': False},
+            {'name': 'Planner', 'id': 'Planner', 'editable': False},
             {'name': 'ItemGroup', 'id': 'ItemGroup', 'editable': False},
+            {'name': 'Family_Code', 'id': 'Family_Code', 'editable': False},
             {'name': 'Item', 'id': 'Item', 'editable': False},
-            {'name': 'Site', 'id': 'Location', 'editable': False},
-            {'name': 'Item_Site', 'id': 'Item_location', 'editable': False},
-            {'name': 'Article Desc', 'id': 'Article Desc', 'editable': False},
-            {'name': 'Vendor Id', 'id': 'Vendor Id', 'editable': False},
-            {'name': 'Vendor Name', 'id': 'Vendor Name', 'editable': False},
-            {'name': 'PO-index', 'id': 'PO-index', 'editable': False},
-            {'name': 'PO-Week-Date', 'id': 'PO-Week-Date', 'editable': False},
-            {'name': 'PO-Week', 'id': 'PO-Week', 'editable': False},
-            {'name': 'PO-Year', 'id': 'PO-Year', 'editable': False},
+            {'name': 'Loc', 'id': 'Loc', 'editable': False},
+            {'name': 'Article_Desc', 'id': 'Article_Desc', 'editable': False},
+            {'name': 'Vendor_Id', 'id': 'Vendor_Id', 'editable': False},
+            {'name': 'Vendor_Name', 'id': 'Vendor_Name', 'editable': False},
+            {'name': 'PO_index', 'id': 'PO_index', 'editable': False},
+            {'name': 'PO_Week_Date', 'id': 'PO_Week_Date', 'editable': False},
+            {'name': 'PO_Week', 'id': 'PO_Week', 'editable': False},
+            {'name': 'PO_Year', 'id': 'PO_Year', 'editable': False},
             {'name': 'POs', 'id': 'POs', 'editable': True},
             {'name': 'Volume', 'id': 'Volume', 'editable': False},
-            {'name': 'Cost', 'id': 'Cost', 'editable': False},
-            {'name': 'GapPercent', 'id': 'GapPercen', 'editable': False},
-            {'name': ' TotInv', 'id': ' TotInv', 'editable': False},
-            {'name': 'Demand', 'id': 'Demand', 'editable': False},
-            {'name': 'WOS', 'id': 'Wos', 'editable': False},
+            {'name': 'Wos', 'id': 'Wos', 'editable': False},
+            {'name': 'Global_Index', 'id': 'Global_index', 'editable': False},
+            {'name': 'PO_Volume', 'id': 'PO_Volume', 'editable': False},
         ],
         data=[],
         filter_action='native',
@@ -117,19 +121,35 @@ app.layout = html.Div([
         page_size=20
     ),
     dcc.Store(id='intermediate-value2'),
+    html.Br(),
     html.Div(id='total-volume-output'),
-    html.Button('Discard', id='discard-button',n_clicks=0,
-                style={'font-size': '20px',
-                       'padding': '10px 10px',
-                       'fontWeight': 'bold'}),
+    html.Br(),
+    html.Button('Discard', id='discard-button', n_clicks=0,style={'fontWeight': 'bold'}),
+    html.Button('SAVE CHANGES', id='save_changes', n_clicks=0,style={'fontWeight': 'bold'}),
+    dcc.Link(html.Button('QUIT ', id='quit_button', n_clicks=0,style={'fontWeight': 'bold'}), href='/page-2'),
     html.Div(id='output'),
-    html.Button('SAVE CHANGES', id='save_changes', n_clicks=0,
-                style={'font-size': '20px',
-                       'padding': '10px 10px',
-                       'fontWeight': 'bold'}),
+    html.Div(id='outputt'),
 ]),
 ]),
 ])
+
+@app.callback(
+    Output('vendor-name-dropdown', 'options'),
+    Input('planner-dropdown', 'value'))
+def update_vendor_name_dropdown(planner_name):
+    filtered_df = df[df['Planner'] == planner_name]
+    options = [{'label': i, 'value': i} for i in filtered_df['Vendor_Name'].unique()]
+    return options
+
+@app.callback(
+    Output('wos-graph', 'figure'),
+    Input('summary-table', 'data'))
+def update_graph(data):
+    if not data:
+        return {}
+    df = pd.DataFrame(data)
+    fig = px.scatter(df, x="PO_Week_Date", y="Wos_mean", color="Loc", symbol="ItemGroup")
+    return fig
 
 @app.callback(
     Output('summary-table', 'data'),
@@ -138,10 +158,10 @@ def update_summary_table(vendor_name):
     if vendor_name is None:
         return []
     else:
-        filtered_df = df[df['Vendor Name'] == vendor_name]
-        summary_df = filtered_df.groupby(['ItemGroup', 'Location', 'PO-Week-Date']).agg({'Wos': ['mean','max','min'],'PO-index': 'nunique'}).reset_index()
+        filtered_df = df[df['Vendor_Name'] == vendor_name]
+        summary_df = filtered_df.groupby(['ItemGroup', 'Loc', 'PO_Week_Date']).agg({'Wos': ['mean','max','min'],'PO_index': 'nunique'}).reset_index()
         summary_df.columns = summary_df.columns.droplevel(0)
-        summary_df.columns = ['ItemGroup', 'Location', 'PO-Week-Date', 'Wos-mean','Wos-max','Wos-min','PO-index-count']
+        summary_df.columns = ['ItemGroup', 'Loc', 'PO_Week_Date', 'Wos_mean','Wos_max','Wos_min','PO_index_count']
         summary_df = summary_df.reset_index().rename(columns={"index": "id"})
         return summary_df.round(2).to_dict('records')
 
@@ -153,12 +173,12 @@ def update_summary_table(vendor_name):
 def update_summary2_table(active_cell, summary_table_data):
     if active_cell is not None:
         selected_item_group = summary_table_data[active_cell['row_id']]['ItemGroup']
-        Date = summary_table_data[active_cell['row_id']]['PO-Week-Date']
-        Location = summary_table_data[active_cell['row_id']]['Location']
-        filtered_df = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location)]
-        summary_df = filtered_df.groupby(['PO-index', 'ItemGroup', 'Location', 'PO-Week-Date']).agg({'Wos': ['mean', 'max', 'min', 'count']}).reset_index()
+        Date = summary_table_data[active_cell['row_id']]['PO_Week_Date']
+        Location = summary_table_data[active_cell['row_id']]['Loc']
+        filtered_df = df[(df['ItemGroup'] == selected_item_group) & (df['PO_Week_Date'] == Date) & (df['Loc'] == Location)]
+        summary_df = filtered_df.groupby(['PO_index', 'ItemGroup', 'Loc', 'PO_Week_Date']).agg({'Wos': ['mean', 'max', 'min', 'count']}).reset_index()
         summary_df.columns = summary_df.columns.droplevel(0)
-        summary_df.columns = ['PO-index','ItemGroup', 'Location', 'PO-Week-Date','Wos-mean', 'Wos-max', 'Wos-min', 'PO-index-count']
+        summary_df.columns = ['PO_index','ItemGroup', 'Loc', 'PO_Week_Date','Wos_mean', 'Wos_max', 'Wos_min', 'PO_index_count']
         return summary_df.round(2).to_dict('records')
     else:
         return []
@@ -171,10 +191,10 @@ def update_summary2_table(active_cell, summary_table_data):
 def update_details_table(active_cell, summary_table_data):
     if (active_cell is not None):
         selected_item_group = summary_table_data[active_cell['row']]['ItemGroup']
-        Date = summary_table_data[active_cell['row']]['PO-Week-Date']
-        Location = summary_table_data[active_cell['row']]['Location']
-        PO_index = summary_table_data[active_cell['row']]['PO-index']
-        details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location) & (df['PO-index'] == PO_index)]
+        Date = summary_table_data[active_cell['row']]['PO_Week_Date']
+        Location = summary_table_data[active_cell['row']]['Loc']
+        PO_index = summary_table_data[active_cell['row']]['PO_index']
+        details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO_Week_Date'] == Date) & (df['Loc'] == Location) & (df['PO_index'] == PO_index)]
         return details_data.round(2).to_dict('records')
     else:
         return []
@@ -212,10 +232,10 @@ def show_removed_rows(time,current, previous,df_deleted):
         for row in previous:
             if row not in current:
                 selected_item_group = row['ItemGroup']
-                Date = row['PO-Week-Date']
-                Location = row['Location']
-                PO_index = row['PO-index']
-                details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO-Week-Date'] == Date) & (df['Location'] == Location) & (df['PO-index'] == PO_index)]
+                Date = row['PO_Week_Date']
+                Location = row['Loc']
+                PO_index = row['PO_index']
+                details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO_Week_Date'] == Date) & (df['Loc'] == Location) & (df['PO_index'] == PO_index)]
                 details_data = details_data.round(2).to_dict('records')
                 df_deleted = df_deleted + details_data
         return df_deleted
@@ -252,9 +272,9 @@ def display_total_volume(table_data):
     Input('save_changes', 'n_clicks'))
 def save_changes(n_clicks):
     if (n_clicks == 1):
-        original = pd.read_csv('PO_Data_Summary_Out.csv')
+        original = pd.read_csv('Data_Upload.csv')
         original = original.round(2)
-        col_name = ['unnamed1', 'unnamed2', 'ItemGroup', 'Item', 'Location', 'Item_location', 'Article Desc', 'Vendor Id','Vendor Name', 'PO-index', 'PO-Week-Date', 'PO-Week', 'PO-Year', 'POs', 'Volume', 'Cost', 'GapPercen','TotInv', 'Demand', 'Wos']
+        col_name = ['unnamed1', 'unnamed2', 'RunDate','Planner','ItemGroup','Family_Code','Item','Loc','Article_Desc','Vendor_Id','Vendor_Name','PO_index','PO_Week_Date','PO_Week','PO_Year','POs','Volume','Wos','Global_Index','PO_Volume']
         removed = pd.read_csv('removed_data.csv', names=col_name, header=None)
         removed = removed.drop(['unnamed1', 'unnamed2'], axis=1)
         edited = pd.read_csv('edited_data.csv', names=col_name, header=None)
@@ -268,7 +288,7 @@ def save_changes(n_clicks):
                 if ((original.loc[i][0] == removed.loc[j][0]) & (original.loc[i][1] == removed.loc[j][1]) & (original.loc[i][2] == removed.loc[j][2]) & (original.loc[i][3] == removed.loc[j][3]) & (original.loc[i][4] == removed.loc[j][4]) & (original.loc[i][5] == removed.loc[j][5]) & (original.loc[i][6] == removed.loc[j][6]) & (original.loc[i][7] == removed.loc[j][7]) & (original.loc[i][8] == removed.loc[j][8]) & (original.loc[i][9] == removed.loc[j][9]) & (original.loc[i][10] == removed.loc[j][10]) & (original.loc[i][11] == removed.loc[j][11]) & (original.loc[i][12] == removed.loc[j][12]) & (original.loc[i][13] == removed.loc[j][13]) & (original.loc[i][14] == removed.loc[j][14]) & (original.loc[i][15] == removed.loc[j][15]) & (original.loc[i][16] == removed.loc[j][16]) & (original.loc[i][17] == removed.loc[j][17])):
                     flag1 = 1
             for k in range(0, len(edited)):
-                if ((original.loc[i][0] == edited.loc[k][0]) & (original.loc[i][1] == edited.loc[k][1]) & (original.loc[i][2] == edited.loc[k][2]) & (original.loc[i][3] == edited.loc[k][3]) & (original.loc[i][4] == edited.loc[k][4]) & (original.loc[i][5] == edited.loc[k][5]) & (original.loc[i][6] == edited.loc[k][6]) & (original.loc[i][7] == edited.loc[k][7]) & (original.loc[i][8] == edited.loc[k][8]) & (original.loc[i][9] == edited.loc[k][9]) & (original.loc[i][10] == edited.loc[k][10]) & (original.loc[i][11] != edited.loc[k][11]) & (original.loc[i][12] == edited.loc[k][12]) & (original.loc[i][13] == edited.loc[k][13]) & (original.loc[i][14] == edited.loc[k][14]) & (original.loc[i][15] == edited.loc[k][15]) & (original.loc[i][16] == edited.loc[k][16]) & (original.loc[i][17] == edited.loc[k][17])):
+                if ((original.loc[i][0] == edited.loc[k][0]) & (original.loc[i][1] == edited.loc[k][1]) & (original.loc[i][2] == edited.loc[k][2]) & (original.loc[i][3] == edited.loc[k][3]) & (original.loc[i][4] == edited.loc[k][4]) & (original.loc[i][5] == edited.loc[k][5]) & (original.loc[i][6] == edited.loc[k][6]) & (original.loc[i][7] == edited.loc[k][7]) & (original.loc[i][8] == edited.loc[k][8]) & (original.loc[i][9] == edited.loc[k][9]) & (original.loc[i][10] == edited.loc[k][10]) & (original.loc[i][11] == edited.loc[k][11]) & (original.loc[i][12] == edited.loc[k][12]) & (original.loc[i][13] != edited.loc[k][13]) & (original.loc[i][14] == edited.loc[k][14]) & (original.loc[i][15] == edited.loc[k][15]) & (original.loc[i][16] == edited.loc[k][16]) & (original.loc[i][17] == edited.loc[k][17])):
                     # edited
                     updated = updated + [edited.loc[[k]].values.flatten().tolist()]
                     flag2 = 1
@@ -293,6 +313,21 @@ def delete_files(n_clicks):
             return 'Files deleted successfully!'
         except Exception as e:
             return f'Error deleting files: {e}'
+
+page_2_layout = html.Div([
+    html.H1('Thankyou'),
+    html.Br(),
+    html.Div(id='page-2-content'),
+])
+
+@app.callback(Output('page-content', 'children'),
+              [Input('url', 'pathname')])
+def display_page(pathname):
+    if pathname == '/page-2':
+        return page_2_layout
+    else:
+        return page_1_layout
+
 
 if __name__ == '__main__':
     app.run_server(debug=True)
