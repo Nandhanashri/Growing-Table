@@ -95,7 +95,7 @@ page_1_layout = html.Div([
     dash_table.DataTable(
         id='details-table',
         columns=[
-            {'name': 'RunDate', 'id': 'Rundate', 'editable': False},
+            {'name': 'RunDate', 'id': 'RunDate', 'editable': False},
             {'name': 'Planner', 'id': 'Planner', 'editable': False},
             {'name': 'ItemGroup', 'id': 'ItemGroup', 'editable': False},
             {'name': 'Family_Code', 'id': 'Family_Code', 'editable': False},
@@ -111,7 +111,7 @@ page_1_layout = html.Div([
             {'name': 'POs', 'id': 'POs', 'editable': True},
             {'name': 'Volume', 'id': 'Volume', 'editable': False},
             {'name': 'Wos', 'id': 'Wos', 'editable': False},
-            {'name': 'Global_Index', 'id': 'Global_index', 'editable': False},
+            {'name': 'Global_Index', 'id': 'Global_Index', 'editable': False},
             {'name': 'PO_Volume', 'id': 'PO_Volume', 'editable': False},
         ],
         data=[],
@@ -122,7 +122,7 @@ page_1_layout = html.Div([
     ),
     dcc.Store(id='intermediate-value2'),
     html.Br(),
-    html.Div(id='total-volume-output'),
+    #html.Div(id='total-volume-output'),
     html.Br(),
     html.Button('Discard', id='discard-button', n_clicks=0,style={'fontWeight': 'bold'}),
     html.Button('SAVE CHANGES', id='save_changes', n_clicks=0,style={'fontWeight': 'bold'}),
@@ -260,12 +260,12 @@ def update_csv(n_clicks1,n_clicks2,df_deleted,df_edited):
             df_edited.to_csv(f, header=False)
     return 0,0
 
-@app.callback(
-    Output('total-volume-output', 'children'),
-    Input('details-table', 'data'))
-def display_total_volume(table_data):
-    total_volume = sum(int(row['POs']) * row['Volume'] for row in table_data)
-    return f'Total Volume: {total_volume:.2f}'
+# @app.callback(
+#     Output('total-volume-output', 'children'),
+#     Input('details-table', 'data'))
+# def display_total_volume(table_data):
+#     total_volume = sum(int(row['POs']) * row['Volume'] for row in table_data)
+#     return f'Total Volume: {total_volume:.2f}'
 
 @app.callback(
     Output('save_changes', 'n_clicks'),
@@ -331,3 +331,5 @@ def display_page(pathname):
 
 if __name__ == '__main__':
     app.run_server(debug=True)
+
+# now = datetime.datetime.now()formatted_date = now.strftime('%Y-%m-%d %H:%M:%S')
