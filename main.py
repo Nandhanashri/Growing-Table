@@ -19,6 +19,7 @@ with open("edited_data.csv", 'w') as file:
 file.close()
 
 df = pd.read_csv('Data_Upload.csv')
+
 df = df.reset_index().rename(columns={"index": "id"})
 
 
@@ -31,14 +32,14 @@ app.layout = html.Div([
 
 page_1_layout = html.Div([
     dcc.Tabs(id='tabs', value='tab-1', children=[
-    dcc.Tab(label='Vendor Selection', value='tab-1', children=[
+    dcc.Tab(label='Vendor Selection',className='tab-style', selected_className='selected-tab-style', value='tab-1', children=[
     dcc.Dropdown(
-        id='planner-dropdown',
+        id='planner-dropdown',className='dropdown-class',
         options=[{'label': i, 'value': i} for i in df['Planner'].unique()],
         placeholder="Select a Planner"
     ),
     dcc.Dropdown(
-        id='vendor-name-dropdown',
+        id='vendor-name-dropdown',className='dropdown-class',
         placeholder="Select a vendor"
     ),
     html.Br(),
@@ -58,9 +59,15 @@ page_1_layout = html.Div([
         style_header={'backgroundColor': 'lightgrey', 'fontWeight': 'bold'},
         page_size=15
     ),
+    html.Br(),
+    dcc.Dropdown(
+            options=[{'label': 'Wos_mean', 'value': 'Wos_mean'},{'label': 'Wos_max', 'value': 'Wos_max'},{'label': 'Wos_min', 'value': 'Wos_min'}],
+            placeholder="Select a Y axis",
+            id='graph-dropdown',className='dropdown-class'
+                ),
     dcc.Graph(id='wos-graph'),
 ]),
-    dcc.Tab(label="PO Aggregate", children=[
+    dcc.Tab(label="PO Aggregate", className='tab-style', selected_className='selected-tab-style',children=[
     html.Button('PUBLISH', id='publish1', n_clicks=0,
                 style={
                        'fontWeight': 'bold'}
@@ -85,7 +92,7 @@ page_1_layout = html.Div([
         page_size=20
     ),
 ]),
-    dcc.Tab(label="PO Data", children=[
+    dcc.Tab(label="PO Data",className='tab-style', selected_className='selected-tab-style', children=[
     html.Button('PUBLISH', id='publish2', n_clicks=0,
                 style={
                        'fontWeight': 'bold'}
@@ -133,6 +140,7 @@ page_1_layout = html.Div([
 ]),
 ])
 
+#Callback function for grouping vendor values corresponding to the selected planner value
 @app.callback(
     Output('vendor-name-dropdown', 'options'),
     Input('planner-dropdown', 'value'))
@@ -141,16 +149,7 @@ def update_vendor_name_dropdown(planner_name):
     options = [{'label': i, 'value': i} for i in filtered_df['Vendor_Name'].unique()]
     return options
 
-@app.callback(
-    Output('wos-graph', 'figure'),
-    Input('summary-table', 'data'))
-def update_graph(data):
-    if not data:
-        return {}
-    df = pd.DataFrame(data)
-    fig = px.scatter(df, x="PO_Week_Date", y="Wos_mean", color="Loc", symbol="ItemGroup")
-    return fig
-
+#Callback function to display the table in vendor selection tab corresponding to the selected vendor value
 @app.callback(
     Output('summary-table', 'data'),
     Input('vendor-name-dropdown', 'value'))
@@ -165,6 +164,29 @@ def update_summary_table(vendor_name):
         summary_df = summary_df.reset_index().rename(columns={"index": "id"})
         return summary_df.round(2).to_dict('records')
 
+#Callback function for displaying the graph for the table in Vendor selection tab
+@app.callback(
+    Output('wos-graph', 'figure'),
+    Input('summary-table', 'data'),
+    Input('graph-dropdown','value'))
+def update_graph(data,value):
+    if not data:
+        return {}
+    df = pd.DataFrame(data)
+    df['group_site_location'] = df['ItemGroup'] + ' ' + df['Loc'].astype(str) + ' ' + df['PO_Week_Date'].astype(str)
+
+    # Create a line graph with x-axis as group_site_location and y-axis as wos_mean
+    fig = px.line(df, x='group_site_location', y=value)
+    # Customize the graph layout
+    fig.update_layout(
+        title='WOS by Group, Site, and Location',
+        xaxis_title='Group, Site, and Location',
+        yaxis_title=value,
+        hovermode='x'
+    )
+    return fig
+
+#Callback function for displaying the table in PO Aggregate tab according to the selected cell in the vendor selection tab
 @app.callback(
     Output('summary2-table', 'data'),
     Input('summary-table', 'active_cell'),
@@ -183,30 +205,63 @@ def update_summary2_table(active_cell, summary_table_data):
     else:
         return []
 
+# #Callback function for displaying the table in PO Data tab according to the selected cell in the PO Aggregate  tab
+# @app.callback(
+#     Output('details-table', 'data'),
+#     Input('summary2-table', 'active_cell'),
+#     Input('summary2-table', 'data')
+# )
+# def update_details_table(active_cell, summary_table_data):
+#     if (active_cell is not None):
+#         selected_item_group = summary_table_data[active_cell['row']]['ItemGroup']
+#         Date = summary_table_data[active_cell['row']]['PO_Week_Date']
+#         Location = summary_table_data[active_cell['row']]['Loc']
+#         PO_index = summary_table_data[active_cell['row']]['PO_index']
+#         details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO_Week_Date'] == Date) & (df['Loc'] == Location) & (df['PO_index'] == PO_index)]
+#         return details_data.round(2).to_dict('records')
+#     else:
+#         return []
+
+# #Callback function for getting the edited rows from the table in PO Data tab
+# @app.callback(
+#     Output('intermediate-value2', 'data'),
+#     Input('details-table', 'data_timestamp'),
+#     Input('details-table', 'data'),
+#     Input('intermediate-value2', 'data'),
+#     State('details-table', 'data_previous'))
+# def save_edited_rows(time, data, df_edited, data_previous):
+#     if (time is not None) & (data != []) & (df_edited is not None) & (data_previous is not None):
+#         if df_edited is None:
+#             df_edited = []
+#         current_data = pd.DataFrame(data)
+#         previous_data = pd.DataFrame(data_previous)
+#         diff_poss = current_data['POs'] != previous_data['POs']
+#         edited_data = current_data[diff_poss]
+#         edited_data = edited_data.round(2).to_dict('records')
+#         df_edited = df_edited + edited_data
+#         return df_edited
+#     else:
+#         return  []
+
 @app.callback(
     Output('details-table', 'data'),
+    Output('intermediate-value2', 'data'),
     Input('summary2-table', 'active_cell'),
-    Input('summary2-table', 'data')
+    Input('summary2-table', 'data'),
+    Input('details-table', 'data_timestamp'),
+    Input('details-table', 'data'),
+    Input('intermediate-value2', 'data'),
+    State('details-table', 'data_previous')
 )
-def update_details_table(active_cell, summary_table_data):
-    if (active_cell is not None):
+def update_details_table(active_cell,summary_table_data,time,data,df_edited,data_previous):
+    if (active_cell is not None) & (time is None ):
         selected_item_group = summary_table_data[active_cell['row']]['ItemGroup']
         Date = summary_table_data[active_cell['row']]['PO_Week_Date']
         Location = summary_table_data[active_cell['row']]['Loc']
         PO_index = summary_table_data[active_cell['row']]['PO_index']
         details_data = df[(df['ItemGroup'] == selected_item_group) & (df['PO_Week_Date'] == Date) & (df['Loc'] == Location) & (df['PO_index'] == PO_index)]
-        return details_data.round(2).to_dict('records')
-    else:
-        return []
-
-@app.callback(
-    Output('intermediate-value2', 'data'),
-    Input('details-table', 'data_timestamp'),
-    Input('details-table', 'data'),
-    Input('intermediate-value2', 'data'),
-    State('details-table', 'data_previous'))
-def save_edited_rows(time, data, df_edited, data_previous):
-    if (time is not None) & (data != []) & (df_edited is not None) & (data_previous is not None):
+        return details_data.round(2).to_dict('records'), None
+    elif  (time is not None) & (data != []) & (data_previous is not None):
         if df_edited is None:
             df_edited = []
         current_data = pd.DataFrame(data)
@@ -215,10 +270,15 @@ def save_edited_rows(time, data, df_edited, data_previous):
         edited_data = current_data[diff_poss]
         edited_data = edited_data.round(2).to_dict('records')
         df_edited = df_edited + edited_data
-        return df_edited
+        a=0
+        for row in data:
+            a +=int(row['POs'])*(row['Volume']/int(row['POs']))
+        current_data['PO_Volume'] = a
+        return current_data.to_dict('records'),df_edited
     else:
-        return  []
+        return [],[]
 
+#Callback function for getting the deleted rows from PO Aggregate tab
 @app.callback(
     Output('intermediate-value', 'data'),
     Input('summary2-table', 'data_timestamp'),
@@ -242,6 +302,7 @@ def show_removed_rows(time,current, previous,df_deleted):
     else:
         return []
 
+#Callback function for saving the edited and deleted rows in two separate .csv files
 @app.callback(
     Output('publish1', 'n_clicks'),
     Output('publish2', 'n_clicks'),
@@ -267,6 +328,7 @@ def update_csv(n_clicks1,n_clicks2,df_deleted,df_edited):
 #     total_volume = sum(int(row['POs']) * row['Volume'] for row in table_data)
 #     return f'Total Volume: {total_volume:.2f}'
 
+#Callback function for comparing the changes made with parent data file and creating a updated csv file
 @app.callback(
     Output('save_changes', 'n_clicks'),
     Input('save_changes', 'n_clicks'))
@@ -303,6 +365,7 @@ def save_changes(n_clicks):
             updated.to_csv(f, header=False)
     return 0
 
+#Callback to remove csv files containing the edited and removed on clicking discard button
 @app.callback(Output('output', 'children'),
               [Input('discard-button', 'n_clicks')])
 def delete_files(n_clicks):
@@ -320,6 +383,7 @@ page_2_layout = html.Div([
     html.Div(id='page-2-content'),
 ])
 
+#Callback function for displaying thank you message when app is closed
 @app.callback(Output('page-content', 'children'),
               [Input('url', 'pathname')])
 def display_page(pathname):
@@ -332,4 +396,3 @@ def display_page(pathname):
 if __name__ == '__main__':
     app.run_server(debug=True)
 
-# now = datetime.datetime.now()formatted_date = now.strftime('%Y-%m-%d %H:%M:%S')
