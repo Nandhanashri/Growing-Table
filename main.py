@@ -19,6 +19,7 @@ with open("edited_data.csv", 'w') as file:
 file.close()
 
 df = pd.read_csv('Data_Upload.csv')
+df['ItemVolume'] = df['Volume']/df['POs']
 
 df = df.reset_index().rename(columns={"index": "id"})
 
@@ -270,10 +271,7 @@ def update_details_table(active_cell,summary_table_data,time,data,df_edited,data
         edited_data = current_data[diff_poss]
         edited_data = edited_data.round(2).to_dict('records')
         df_edited = df_edited + edited_data
-        a=0
-        for row in data:
-            a +=int(row['POs'])*(row['Volume']/int(row['POs']))
-        current_data['PO_Volume'] = a
+        current_data['PO_Volume'] = sum(int(row['POs']) * (row['ItemVolume']) for row in data)
         return current_data.to_dict('records'),df_edited
     else:
         return [],[]
