@@ -1,0 +1,100 @@
+body {
+  background-color: #f8f8ff;
+  font-family: Segoe UI, 'Tahoma', Geneva, Verdana, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+img {
+  width: 320px;
+  margin-bottom: 30px;
+}
+/********************* TEXT *********************/
+h1 {
+  margin-top: 50px;
+  text-transform: uppercase;
+  font-size: 100px;
+  color: black;
+  text-align: center;
+}
+p {
+  margin-left: 20px;
+  color: white;
+  font-size: 100px;
+}
+.dropdown-labels {
+  margin-left: 20px;
+  color: white;
+  font-weight: bold;
+  font-size: 100px;
+}
+.other-labels {
+  margin-left: 20px;
+  color: #FFBD59;
+  font-weight: bold;
+}
+/********************* BUTTONS *********************/
+button {
+  width: 150px;
+  height: 40px;
+  border-radius: 5px;
+  margin-left: 38px;
+  margin-top: 30px;
+  border: 0px;
+  cursor: pointer;
+  background-color: #808080;
+  color: white;
+  font-weight: bold;
+  font-family: inherit;
+  text-transform: uppercase;
+  font-size: 15px;
+}
+hover {
+  background-color: #808080;
+  color: white;
+}
+
+.dropdown-class > .Select-control {
+   width:100% !important;
+   border: 1px solid black;
+   border-radius:10px;
+   background-color : #C0C0C0;
+}
+.tab-style {
+  width: inherit;
+  border: none;
+  background: white;
+  padding-top: 0;
+  padding-bottom: 0;
+  height: 50px;
+}
+
+.selected-tab-style {
+  width: inherit;
+  box-shadow: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  border-bottom: 2px #004A96 solid;
+  background: grey !important;
+  padding-top: 0;
+  padding-bottom: 0;
+  height: 60px;
+}
+
+table {
+  color : black;
+  height: 100px;
+  width: 800px;
+  float: left;
+  margin-left: 35px;
+  margin-top: 15px;
+  background-color: #b0c4de;
+}
+table-side {
+  width: 400px;
+  margin-left: 900px;
+  margin-top: 60px;
+  background-color: white;
+  border-radius: 10px;
+  padding: 20px;
+}
